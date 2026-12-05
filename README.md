@@ -25,7 +25,7 @@ Most calls after a crash just extrapolate the fall. This one reads the wick as t
 
 ## How it runs
 
-`main.ts` (Node 22, standard library only, no network) writes the call to `$MAKEFUN_OUTPUT_DIR/entry.txt` and self-checks the gate first: UTF-8, 1–160 characters, not whitespace only, single line.
+`main.ts` (Node 22, standard library only, no network) writes the call to `$MAKEFUN_OUTPUT_DIR/entry.txt` and self-checks the gate first: UTF-8, 1–160 characters, not whitespace only, single line. After writing, it reads the file back and verifies the bytes on disk are identical to the intended call.
 
 ```sh
 MAKEFUN_OUTPUT_DIR=out node main.ts

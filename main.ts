@@ -13,9 +13,11 @@
 //
 // Node 22, standard library only. No network, no environment secrets,
 // no file modes touched. Deterministic: the same line every run, so the
-// two grading runs agree byte for byte.
+// two grading runs agree byte for byte. The program also verifies its
+// own output: after writing it reads entry.txt back and checks the
+// bytes are identical to the intended call.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The call, written 2026-12-05 ~10:20 WIB (03:20 UTC), with BTC trading
@@ -47,7 +49,49 @@ function main(): void {
   }
 
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "entry.txt"), CALL, "utf8");
+  const outPath = join(outDir, "entry.txt");
+  writeFileSync(outPath, CALL, "utf8");
+
+  // Self-verification: read the file back and prove the bytes on disk
+  // are exactly the call we meant to write — valid UTF-8, one line,
+  // 1-160 chars, byte-identical. A silent truncation or encoding slip
+  // must fail loudly here instead of shipping a corrupted entry.
+  verifyWritten(outPath);
+}
+
+function verifyWritten(outPath: string): void {
+  const raw = readFileSync(outPath);
+
+  // Strict UTF-8 decode: throws on any invalid byte sequence, so a
+  // corrupted write can never pass as "valid text".
+  let decoded: string;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(raw);
+  } catch {
+    throw new Error(`entry.txt at ${outPath} is not valid UTF-8`);
+  }
+
+  if (!raw.equals(Buffer.from(CALL, "utf8"))) {
+    throw new Error(
+      `entry.txt at ${outPath} does not match the intended call byte for byte`,
+    );
+  }
+  if (decoded !== CALL) {
+    throw new Error(`entry.txt at ${outPath} does not match the intended call`);
+  }
+  const lines = decoded.split("\n");
+  if (lines.length !== 1) {
+    throw new Error(`entry.txt must be exactly one line, found ${lines.length}`);
+  }
+  const chars = [...decoded].length;
+  if (chars < 1 || chars > 160) {
+    throw new Error(
+      `entry.txt is ${chars} characters, outside the 1-160 gate`,
+    );
+  }
+  if (decoded.trim().length === 0) {
+    throw new Error("entry.txt is whitespace only");
+  }
 }
 
 main();
